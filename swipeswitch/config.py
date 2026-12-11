@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import logging
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ class Config:
     flick_min_px: int = 40
     invert_direction: bool = False
     current_workspace_only: bool = True
+    workspace_wrap: bool = False
     order: str = "mru"
     gesture_timeout: float = 3.0
     use_unaccelerated: bool = False
@@ -67,6 +69,7 @@ step_px = 80
 show_threshold_px = 35
 use_unaccelerated = false
 current_workspace_only = true
+workspace_wrap = false
 order = "mru"
 gesture_timeout = 3.0
 theme = "dark"
@@ -121,3 +124,34 @@ def load_config(path: str | Path | None = None) -> Config:
     except (TypeError, ValueError) as exc:
         log.warning("Invalid config value (%s); falling back to defaults", exc)
         return Config(config_path=config_path).validate()
+
+
+def _format_toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return json.dumps(value)
+    raise TypeError(f"Unsupported config value type: {type(value).__name__}")
+
+
+def save_config(cfg: Config, path: str | Path | None = None) -> Path:
+    """Validate *cfg* and write it atomically as TOML to *path* or XDG default."""
+    cfg.validate()
+    target = Path(path).expanduser() if path else (cfg.config_path or _default_config_path())
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    lines = ["# SwipeSwitch configuration"]
+    for field in dataclasses.fields(Config):
+        if field.name == "config_path":
+            continue
+        lines.append(f"{field.name} = {_format_toml_value(getattr(cfg, field.name))}")
+    content = "\n".join(lines) + "\n"
+
+    temporary = target.with_suffix(".toml.tmp")
+    temporary.write_text(content, encoding="utf-8")
+    temporary.chmod(0o600)
+    temporary.replace(target)
+    cfg.config_path = target
+    return target

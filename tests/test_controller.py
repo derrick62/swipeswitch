@@ -85,3 +85,21 @@ def test_workspace_navigation_stops_when_boundary_is_reached():
     controller.switch_windows = []
     controller._dispatch(GestureAction("workspace", 4, "left", 3))
     assert controller.workspaces.calls == ["left", "left"]
+
+
+def test_update_config_wires_workspace_wrap_and_invert_direction():
+    from types import SimpleNamespace
+    from swipeswitch.config import Config
+
+    tracker = SimpleNamespace(update_config=lambda _cfg: None)
+    switcher = SimpleNamespace(update_config=lambda _cfg: None)
+    cfg = Config(workspace_wrap=True, invert_direction=True)
+
+    controller = SwipeSwitchController(Screen(), tracker, switcher, FakeTaskView(), None, cfg)
+    assert controller.workspaces.wrap is True
+    assert controller.recognizer.invert_direction is True
+
+    updated = Config(workspace_wrap=False, invert_direction=False)
+    controller.update_config(updated)
+    assert controller.workspaces.wrap is False
+    assert controller.recognizer.invert_direction is False

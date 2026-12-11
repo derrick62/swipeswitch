@@ -124,7 +124,7 @@ class SwipeSwitchService:
         try:
             entries = list(proc_root.iterdir())
         except OSError:
-            return matches
+            return sorted(matches)
 
         for entry in entries:
             if not entry.name.isdigit():
@@ -147,7 +147,7 @@ class SwipeSwitchService:
             # Do not treat the control panel or conflict helper as the engine.
             if module_match or script_match:
                 matches.append(int(entry.name))
-        return matches
+        return sorted(matches)
 
     def is_running(self) -> bool:
         try:
@@ -218,6 +218,85 @@ class SwipeSwitchService:
                 + ", ".join(map(str, sorted(remaining)))
                 + "). No force-kill was attempted."
             )
+
+    def reload_config(self) -> bool:
+        """Signal a running SwipeSwitch engine to reload configuration via SIGHUP.
+
+        Returns True if an active service or legacy process was signaled,
+        False if no engine is currently running.
+        """
+        signaled = False
+        try:
+            active = self._systemctl("is-active", "--quiet", SERVICE_NAME).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            active = False
+
+        if active:
+            result = self._systemctl("kill", "-s", "HUP", SERVICE_NAME)
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "could not reload SwipeSwitch").strip()
+                raise RuntimeError(detail)
+            signaled = True
+
+        for pid in self._legacy_processes():
+            try:
+                os.kill(pid, signal.SIGHUP)
+                signaled = True
+            except ProcessLookupError:
+                pass
+            except PermissionError as exc:
+                raise RuntimeError(f"Permission denied reloading SwipeSwitch process {pid}") from exc
+
+        return signaled
+
+    def recent_logs(self, lines: int = 40) -> str:
+        """Return recent user-service journal lines or an explanatory message."""
+        try:
+            result = self._run(
+                [
+                    "journalctl",
+                    "--user",
+                    "-u",
+                    SERVICE_NAME,
+                    "-n",
+                    str(max(1, int(lines))),
+                    "--no-pager",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return f"Could not read service logs: {exc}"
+        output = (result.stdout or "").strip()
+        if output:
+            return output
+        err = (result.stderr or "").strip()
+        return err or "No journal entries found for swipeswitch.service."
+
+    def diagnostics(self) -> dict[str, str]:
+        """Collect non-destructive environment and device diagnostics."""
+        from .input.listener import detect_touchpad
+
+        display = os.environ.get("DISPLAY") or "(unset)"
+        wayland = os.environ.get("WAYLAND_DISPLAY") or "(unset)"
+        try:
+            touchpad = detect_touchpad("auto")
+        except Exception as exc:
+            touchpad = f"Error: {exc}"
+
+        try:
+            service_state = "Running" if self.is_running() else "Stopped"
+        except Exception as exc:
+            service_state = f"Unavailable ({exc})"
+
+        return {
+            "X11 DISPLAY": display,
+            "WAYLAND_DISPLAY": wayland,
+            "Touchpad": touchpad,
+            "Service": service_state,
+        }
 
     def is_autostart_enabled(self) -> bool:
         return self.autostart_file.is_file()

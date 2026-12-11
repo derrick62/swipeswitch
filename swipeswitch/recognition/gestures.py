@@ -24,10 +24,12 @@ class GestureRecognizer:
     """
 
     def __init__(self, threshold_px: float = 35, step_px: float = 80,
-                 horizontal_dominance: float = 1.25):
+                 horizontal_dominance: float = 1.25,
+                 invert_direction: bool = False):
         self.threshold_px = float(threshold_px)
         self.step_px = float(step_px)
         self.horizontal_dominance = float(horizontal_dominance)
+        self.invert_direction = bool(invert_direction)
         self.reset()
 
     def reset(self):
@@ -59,7 +61,7 @@ class GestureRecognizer:
 
         if event.kind == "update":
             self.last_activity = time.monotonic()
-            self.dx += event.dx
+            self.dx += -event.dx if self.invert_direction else event.dx
             self.dy += event.dy
             if self.axis is None:
                 if max(abs(self.dx), abs(self.dy)) < self.threshold_px:

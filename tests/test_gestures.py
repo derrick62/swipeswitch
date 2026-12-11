@@ -90,3 +90,13 @@ def test_four_finger_workspace_reversal_emits_opposite_steps():
     assert [(a.direction, a.steps) for a in first + reverse] == [
         ("left", 1), ("right", 2),
     ]
+
+
+def test_invert_direction_flips_horizontal_swipes():
+    recognizer = GestureRecognizer(threshold_px=20, step_px=30, invert_direction=True)
+    recognizer.handle(event("begin", 3))
+    actions = recognizer.handle(event("update", 3, dx=40))
+    assert [(a.name, a.direction, a.steps) for a in actions] == [
+        ("switch_begin", "left", 0),
+        ("switch_move", "left", 1),
+    ]

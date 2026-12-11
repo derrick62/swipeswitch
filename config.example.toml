@@ -4,6 +4,7 @@ step_px = 80
 show_threshold_px = 35
 use_unaccelerated = false
 current_workspace_only = true
+workspace_wrap = false
 order = "mru"
 gesture_timeout = 3.0
 theme = "dark"

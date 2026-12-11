@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7 — Control panel settings, diagnostics, and Debian compatibility
+
+- Added a **Settings** tab to the GTK control panel (`swipeswitch-control`) for tuning `step_px`, `show_threshold_px`, `order`, `theme`, `invert_direction`, `current_workspace_only`, `workspace_wrap`, `use_unaccelerated`, and `thumbnails`, with atomic TOML saving (`save_config`) and live `SIGHUP` reload (`SwipeSwitchService.reload_config`).
+- Added a **Diagnostics** tab to the GTK control panel showing X11 session status, detected touchpad device, service state, and recent `journalctl --user` logs.
+- Wired `invert_direction` into `GestureRecognizer` and `workspace_wrap` into `Config` and `WorkspaceManager`.
+- Sorted `_legacy_processes()` PIDs deterministically.
+- Added `python3 (>= 3.11) | python3-tomli` to Debian package dependencies so Python 3.10 Debian-based distributions (such as Ubuntu 22.04 and Linux Mint 21) install TOML support automatically.
+- Added [INSTALLATION_AND_UNINSTALL.md](INSTALLATION_AND_UNINSTALL.md) covering Debian-based distributions, `.deb` installation, source installation, and clean uninstallation.
+
 ## 0.3.6 — Control panel and user-managed lifecycle
 
 - Added a GTK control panel with live Running/Stopped status and Start/Stop controls.

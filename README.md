@@ -36,9 +36,11 @@ The Debian package declares these dependencies and APT installs them automatical
 
 ## Installation
 
+> For a full step-by-step installation and uninstallation guide across Debian-based distributions, see [docs/INSTALLATION_AND_UNINSTALL.md](docs/INSTALLATION_AND_UNINSTALL.md).
+
 ### Install a built Debian package
 
-Download the current `swipeswitch_0.3.6_all.deb` package and install it with:
+Download the current `swipeswitch_0.3.7_all.deb` package and install it with:
 
 ```bash
 sudo apt install ./swipeswitch_VERSION_all.deb

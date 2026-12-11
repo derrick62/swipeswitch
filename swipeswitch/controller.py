@@ -27,9 +27,16 @@ class SwipeSwitchController:
         self.Gdk = Gdk
         self.config = config
 
-        self.recognizer = GestureRecognizer(config.show_threshold_px, config.step_px)
+        self.recognizer = GestureRecognizer(
+            config.show_threshold_px,
+            config.step_px,
+            invert_direction=getattr(config, "invert_direction", False),
+        )
         self.desktop = DesktopVisibilityManager(screen, tracker)
-        self.workspaces = WorkspaceManager(screen, wrap=False)
+        self.workspaces = WorkspaceManager(
+            screen,
+            wrap=bool(getattr(config, "workspace_wrap", False)),
+        )
 
         self.switch_windows: list = []
         self.selected: int = 0
@@ -40,7 +47,12 @@ class SwipeSwitchController:
 
     def update_config(self, config) -> None:
         self.config = config
-        self.recognizer = GestureRecognizer(config.show_threshold_px, config.step_px)
+        self.recognizer = GestureRecognizer(
+            config.show_threshold_px,
+            config.step_px,
+            invert_direction=getattr(config, "invert_direction", False),
+        )
+        self.workspaces.wrap = bool(getattr(config, "workspace_wrap", False))
         self.tracker.update_config(config)
         self.switcher.update_config(config)
 

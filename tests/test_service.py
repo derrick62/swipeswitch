@@ -119,4 +119,27 @@ def test_legacy_user_autostart_is_preserved_but_disabled(tmp_path, monkeypatch):
     backup = autostart / "swipeswitch.desktop.disabled-by-swipeswitch-control"
     assert backup.is_file()
     assert "Exec=swipeswitch" in backup.read_text()
+
+
+def test_reload_config_sends_sighup_to_active_service(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    calls = []
+
+    def runner(cmd, **_kwargs):
+        calls.append(cmd)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    manager = SwipeSwitchService(runner=runner)
+    manager._legacy_processes = lambda: []
+    assert manager.reload_config() is True
+    assert ["systemctl", "--user", "kill", "-s", "HUP", "swipeswitch.service"] in calls
+
+
+def test_reload_config_returns_false_when_stopped(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    manager = SwipeSwitchService(
+        runner=lambda *_a, **_k: SimpleNamespace(returncode=3, stdout="", stderr="")
+    )
+    manager._legacy_processes = lambda: []
+    assert manager.reload_config() is False
     assert not manager.is_autostart_enabled()
