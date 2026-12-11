@@ -13,15 +13,8 @@ from .parser import parse_libinput_line  # parsing logic lives in its own module
 log = logging.getLogger(__name__)
 
 
-def detect_touchpad(configured: str = "auto") -> str:
-    """Find a gesture-capable pointer device, preferring named touchpads."""
-    if configured != "auto":
-        if not re.fullmatch(r"/dev/input/event\d+", configured):
-            raise RuntimeError(
-                "touchpad_device must be 'auto' or a /dev/input/eventX path"
-            )
-        return configured
-
+def list_touchpad_devices() -> list[tuple[str, str]]:
+    """Return sorted ``(device_path, display_name)`` pairs for gesture-capable touchpads."""
     if not shutil.which("libinput"):
         raise RuntimeError("libinput was not found. Install libinput-tools.")
 
@@ -37,14 +30,12 @@ def detect_touchpad(configured: str = "auto") -> str:
         raise RuntimeError(f"Could not list input devices: {exc}") from exc
 
     candidates = []
-
     for block in re.split(r"\n\s*\n", output):
         capabilities = re.search(r"(?im)^\s*Capabilities:\s*(.+)$", block)
         if not capabilities:
             continue
 
         capability_names = set(capabilities.group(1).lower().split())
-
         if not {"pointer", "gesture"}.issubset(capability_names):
             continue
 
@@ -58,22 +49,34 @@ def detect_touchpad(configured: str = "auto") -> str:
         score = 2 if "touchpad" in name.lower() else 1
         candidates.append((score, kernel.group(1), name))
 
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return [(path, name) for _score, path, name in candidates]
+
+
+def detect_touchpad(configured: str = "auto") -> str:
+    """Find a gesture-capable pointer device, preferring named touchpads."""
+    if configured != "auto":
+        if not re.fullmatch(r"/dev/input/event\d+", configured):
+            raise RuntimeError(
+                "touchpad_device must be 'auto' or a /dev/input/eventX path"
+            )
+        return configured
+
+    candidates = list_touchpad_devices()
     if not candidates:
         raise RuntimeError(
             "No pointer device with libinput gesture capability was found. "
             "Check `libinput list-devices` and configure touchpad_device manually."
         )
 
-    candidates.sort(key=lambda item: item[0], reverse=True)
-
     if len(candidates) > 1:
         log.warning(
             "Multiple gesture-capable pointer devices found; selected %s (%s)",
-            candidates[0][2],
             candidates[0][1],
+            candidates[0][0],
         )
 
-    return candidates[0][1]
+    return candidates[0][0]
 
 
 class LibinputListener:

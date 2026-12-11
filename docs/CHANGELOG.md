@@ -2,8 +2,10 @@
 
 ## 0.3.7 — Control panel settings, diagnostics, and Debian compatibility
 
-- Added a **Settings** tab to the GTK control panel (`swipeswitch-control`) for tuning `step_px`, `show_threshold_px`, `order`, `theme`, `invert_direction`, `current_workspace_only`, `workspace_wrap`, `use_unaccelerated`, and `thumbnails`, with atomic TOML saving (`save_config`) and live `SIGHUP` reload (`SwipeSwitchService.reload_config`).
-- Added a **Diagnostics** tab to the GTK control panel showing X11 session status, detected touchpad device, service state, and recent `journalctl --user` logs.
+- Upgraded the GTK control panel (`swipeswitch-control`) into a tabbed interface (**Service**, **Settings**, **Diagnostics**) with non-blocking background service/diagnostics actions and a **Restart** button.
+- Added a collapsible **Gesture Reference** cheat sheet on the **Service** tab.
+- Added the **Settings** tab exposing `touchpad_device` (with auto-detected devices), `step_px`, `show_threshold_px`, `gesture_timeout`, `thumb_budget_ms`, `order`, `theme`, `invert_direction`, `current_workspace_only`, `workspace_wrap`, `use_unaccelerated`, and `thumbnails`, plus **Reset to Defaults**, atomic TOML saving (`save_config`), and live `SIGHUP` reload (`SwipeSwitchService.reload_config`).
+- Added the **Diagnostics** tab showing X11 session status, detected touchpad device, competing gesture handler detection (`SwipeSwitchService.conflict_summary`), service state, recent `journalctl --user` logs, auto-refresh on tab switch, and a **Copy Diagnostics** clipboard action.
 - Wired `invert_direction` into `GestureRecognizer` and `workspace_wrap` into `Config` and `WorkspaceManager`.
 - Sorted `_legacy_processes()` PIDs deterministically.
 - Added `python3 (>= 3.11) | python3-tomli` to Debian package dependencies so Python 3.10 Debian-based distributions (such as Ubuntu 22.04 and Linux Mint 21) install TOML support automatically.

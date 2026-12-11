@@ -143,3 +143,33 @@ def test_reload_config_returns_false_when_stopped(tmp_path, monkeypatch):
     manager._legacy_processes = lambda: []
     assert manager.reload_config() is False
     assert not manager.is_autostart_enabled()
+
+
+def test_restart_calls_stop_then_start(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    calls = []
+    manager = SwipeSwitchService(
+        runner=lambda *_a, **_k: SimpleNamespace(returncode=0, stdout="", stderr="")
+    )
+    manager.stop = lambda: calls.append("stop")
+    manager.start = lambda: calls.append("start")
+    manager.restart()
+    assert calls == ["stop", "start"]
+
+
+def test_conflict_summary_detects_running_and_autostart(tmp_path):
+    proc_root = tmp_path / "proc"
+    pid_dir = proc_root / "555"
+    pid_dir.mkdir(parents=True)
+    (pid_dir / "cmdline").write_bytes(b"/usr/bin/touchegg\0--daemon\0")
+
+    autostart_dir = tmp_path / "autostart"
+    autostart_dir.mkdir()
+    (autostart_dir / "fusuma.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nExec=fusuma -d\n",
+        encoding="utf-8",
+    )
+
+    summary = SwipeSwitchService.conflict_summary(proc_root, autostart_dir)
+    assert "touchegg (pid 555)" in summary
+    assert "fusuma.desktop" in summary

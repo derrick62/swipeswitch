@@ -219,6 +219,11 @@ class SwipeSwitchService:
                 + "). No force-kill was attempted."
             )
 
+    def restart(self) -> None:
+        """Stop any running SwipeSwitch instance and start the user service."""
+        self.stop()
+        self.start()
+
     def reload_config(self) -> bool:
         """Signal a running SwipeSwitch engine to reload configuration via SIGHUP.
 
@@ -275,6 +280,61 @@ class SwipeSwitchService:
         err = (result.stderr or "").strip()
         return err or "No journal entries found for swipeswitch.service."
 
+    @staticmethod
+    def conflict_summary(
+        proc_root: Path = Path("/proc"),
+        autostart_dir: Path | None = None,
+    ) -> str:
+        """Return a concise summary of competing gesture handlers, if any."""
+        import configparser
+
+        aliases = {
+            "libinput-gestures",
+            "libinput-gestures-qt",
+            "touchegg",
+            "fusuma",
+            "gebaar",
+            "gebaar-libinput",
+        }
+        running: list[str] = []
+        try:
+            for entry in proc_root.iterdir():
+                if not entry.name.isdigit():
+                    continue
+                try:
+                    raw = (entry / "cmdline").read_bytes()
+                except (OSError, ProcessLookupError):
+                    continue
+                tokens = [part.decode(errors="replace") for part in raw.split(b"\0") if part]
+                for token in tokens:
+                    name = Path(token).name
+                    if name in aliases:
+                        running.append(f"{name} (pid {entry.name})")
+                        break
+        except OSError:
+            pass
+
+        autostarts: list[str] = []
+        directory = autostart_dir or (Path.home() / ".config" / "autostart")
+        if directory.is_dir():
+            for desktop_file in sorted(directory.glob("*.desktop")):
+                parser = configparser.ConfigParser(interpolation=None)
+                try:
+                    parser.read(desktop_file, encoding="utf-8")
+                    command = parser.get("Desktop Entry", "Exec", fallback="")
+                except (OSError, configparser.Error):
+                    continue
+                executable = command.strip().split(maxsplit=1)[0] if command.strip() else ""
+                if Path(executable).name in aliases:
+                    autostarts.append(desktop_file.name)
+
+        parts: list[str] = []
+        if running:
+            parts.append("Running: " + ", ".join(sorted(running)))
+        if autostarts:
+            parts.append("Autostart: " + ", ".join(autostarts))
+        return "; ".join(parts) if parts else "None detected"
+
     def diagnostics(self) -> dict[str, str]:
         """Collect non-destructive environment and device diagnostics."""
         from .input.listener import detect_touchpad
@@ -296,6 +356,7 @@ class SwipeSwitchService:
             "WAYLAND_DISPLAY": wayland,
             "Touchpad": touchpad,
             "Service": service_state,
+            "Conflicts": self.conflict_summary(),
         }
 
     def is_autostart_enabled(self) -> bool:
