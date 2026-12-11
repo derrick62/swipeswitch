@@ -11,17 +11,17 @@ The application consists of a foreground gesture engine and a separate GTK contr
 - Three-finger horizontal window switcher with MRU ordering.
 - Three-finger up Task View and three-finger down Show Desktop/restore.
 - Four-finger horizontal virtual-workspace navigation.
-- GTK control panel with a live Running/Stopped indicator.
-- Start/Stop control for the gesture service.
+- GTK control panel (`swipeswitch-control`) with **Service** (live status, Start/Stop/Restart, Gesture Reference), **Settings** (live config editor with `SIGHUP` reload), and **Diagnostics** (X11/touchpad/conflict checks, service logs, and Copy Diagnostics) tabs.
 - Explicit Launch at Login preference, disabled by default on a fresh installation.
 - User-level service management; no `sudo` is used by the control panel.
 - Existing user configuration is preserved during package upgrades.
+- Configurable horizontal direction inversion (`invert_direction`) and workspace wrapping (`workspace_wrap`).
 
 ## Requirements
 
 | Component | Debian/Kali package | Purpose |
 |---|---|---|
-| Python 3.10+ | `python3` | Runtime |
+| Python 3.10+ | `python3` (plus `python3-tomli` on Python 3.10) | Runtime & TOML config |
 | GTK 3 bindings | `python3-gi`, `gir1.2-gtk-3.0` | Control panel and switcher UI |
 | libwnck 3 bindings | `gir1.2-wnck-3.0` | Window/workspace integration |
 | GdkPixbuf introspection | `gir1.2-gdkpixbuf-2.0` | Window preview support |
@@ -154,16 +154,18 @@ step_px = 80
 show_threshold_px = 35
 use_unaccelerated = false
 current_workspace_only = true
+workspace_wrap = false
+invert_direction = false
 order = "mru"
 gesture_timeout = 3.0
 theme = "dark"
 monitor = "primary"
 ```
 
-To reload configuration in a manually running development instance, send `SIGHUP` to that process. When managed by systemd, restart the service after editing:
+You can edit settings directly in the control panel's **Settings** tab (which saves `config.toml` and reloads a running service via `SIGHUP`), or edit the file manually and reload/restart:
 
 ```bash
-systemctl --user restart swipeswitch.service
+systemctl --user kill -s HUP swipeswitch.service
 ```
 
 ## Gestures
@@ -205,9 +207,9 @@ swipeswitch/
 │   ├── ui/                    # switcher overlay, Task View, cards and theme
 │   ├── __main__.py            # gesture-engine entry point
 │   ├── controller.py          # gesture actions wired to desktop/UI operations
-│   ├── config.py              # typed configuration and TOML loading
-│   ├── service.py             # per-user systemd and login-autostart management
-│   └── control_panel.py       # GTK Running/Stopped and Start/Stop panel
+│   ├── config.py              # typed configuration, TOML loading, and atomic saving
+│   ├── service.py             # per-user systemd, reload, diagnostics, and autostart management
+│   └── control_panel.py       # GTK Service, Settings, and Diagnostics control panel
 ├── scripts/
 │   ├── swipeswitch-conflicts.py
 │   └── swipeswitch-session-start
@@ -238,8 +240,8 @@ The control panel does not import or manipulate the input listener directly. Thi
 Install pytest in the development environment and run:
 
 ```bash
-python -m pytest -q
-python -m compileall -q swipeswitch
+python3 -m pytest -q
+python3 -m compileall -q swipeswitch
 bash -n install.sh build-deb.sh uninstall.sh scripts/swipeswitch-session-start
 ```
 

@@ -67,3 +67,10 @@ The gesture engine remains a foreground process. It owns the `LibinputListener`;
 Login startup is an independent per-user XDG autostart preference stored at `~/.config/autostart/swipeswitch-daemon.desktop`. Its helper imports the current graphical session environment into the user's systemd manager, then starts only the SwipeSwitch user service. The preference is disabled by default and does not implicitly start or stop the current session when changed.
 
 For editable installs without a packaged unit, the service manager creates a user-local development unit that points to the active `swipeswitch` executable. Debian packages instead install the canonical unit under `/usr/lib/systemd/user/`.
+
+## Control panel settings, diagnostics, and gesture wiring (0.3.7)
+
+- `config.py` provides `save_config()` for atomic TOML writes alongside `workspace_wrap`.
+- `GestureRecognizer` supports `invert_direction` for horizontal swipes, and `SwipeSwitchController` wires both `invert_direction` and `workspace_wrap` on init and `SIGHUP` reload.
+- `SwipeSwitchService` exposes `restart()`, `reload_config()` (`SIGHUP`), `conflict_summary()`, `recent_logs()`, and `diagnostics()`.
+- `control_panel.py` runs service and diagnostics actions off the GTK main thread via background workers + `GLib.idle_add`, and separates pure form/report helpers (`apply_form_values`, `default_form_values`, `format_diagnostics_report`) for headless unit testing.
